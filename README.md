@@ -9,7 +9,7 @@ are queued over that one connection, so messages from different clients never ge
 
 ```
  client A ─┐
- client B ─┼──► LXC :502  ──►  modbus-proxy-rs  ──►  device 192.168.23.228:502
+ client B ─┼──► LXC :502  ──►  modbus-proxy-rs  ──►  device 192.168.1.50:502
  client C ─┘                    (one connection)
 ```
 
@@ -48,8 +48,9 @@ tested on aarch64 Alpine 3.24 (in a container, not yet in an LXC).
 
 ## Installation
 
-The scripts are not in the official repository, so the engine has to be told where to find them. Check the
-Alpine template first:
+The scripts are not in the official repository, so the engine has to be told where to find them. The shortest
+way is Option B, a single command that runs the scripts straight from this repository. Check the Alpine
+template first:
 
 ```bash
 pveam update
@@ -70,7 +71,7 @@ bash /root/alpine-modbus-proxy-rs/ct/alpine-modbus-proxy-rs.sh
 ```
 
 (`scp -r ct install root@<PVE-HOST>:/root/alpine-modbus-proxy-rs/` does the same if the target folder exists.
-With `git` installed on the host, `git clone` works too.)
+After `apt install git` on the host, `git clone https://github.com/HGebhardt/alpine-modbus-proxy-rs` works too.)
 
 The engine walks up from the script to the first folder that contains `ct/` and `install/` and reads the
 install script from there. Uncommitted changes are included. Only the engine itself is downloaded from
@@ -78,21 +79,24 @@ GitHub. Keep the `ct/` and `install/` folders together.
 
 The container's `update` command works differently with this option, see [Updating](#updating).
 
-### Option B: run from a GitHub repository
+### Option B: run from GitHub
 
-Push this folder to a public GitHub repository (or a fork of
-[community-scripts/ProxmoxVE](https://github.com/community-scripts/ProxmoxVE)) with `ct/` and `install/` at
-its top level, then run on the host:
+This repository is public, so the host can run the scripts directly from it:
 
 ```bash
-export COMMUNITY_SCRIPTS_URL=https://raw.githubusercontent.com/YOUR_USER/YOUR_REPO/YOUR_BRANCH
+export COMMUNITY_SCRIPTS_URL=https://raw.githubusercontent.com/HGebhardt/alpine-modbus-proxy-rs/main
 bash -c "$(curl -fsSL "$COMMUNITY_SCRIPTS_URL/ct/alpine-modbus-proxy-rs.sh")"
 ```
 
-Both lines are needed. Without `COMMUNITY_SCRIPTS_URL` the `ct` script comes from your repository, but the
-install script is still looked up in the official one and fails. The engine builds every script URL as
-`$COMMUNITY_SCRIPTS_URL/<path>`, so any repository with this layout should work, not only a ProxmoxVE fork.
-A fork is the documented case; a plain repository is untested.
+Both lines are needed. Without `COMMUNITY_SCRIPTS_URL` the `ct` script comes from this repository, but the
+install script is still looked up in the official one and fails. For a fork or another branch, change the
+URL to `https://raw.githubusercontent.com/YOUR_USER/YOUR_REPO/YOUR_BRANCH`. The repository needs `ct/` and
+`install/` at its top level.
+
+The engine builds every script URL as `$COMMUNITY_SCRIPTS_URL/<path>`, so any repository with this layout
+should work, not only a fork of [community-scripts/ProxmoxVE](https://github.com/community-scripts/ProxmoxVE).
+A ProxmoxVE fork is the documented case; a plain repository like this one has not been tested on a host yet.
+The container remembers this URL, so `update` works afterwards.
 
 Raw URLs of a private repository return 404, so use Option A for those.
 
@@ -123,17 +127,18 @@ the defaults.
 
 ## Configuration
 
-The installer writes a starting config that proxies `192.168.23.228:502` to port 502 on the LXC.
-Adjust it inside the container (`pct enter <CTID>`):
+The installer writes a starting config with the placeholder device `192.168.1.50:502`, listening on port 502
+on the LXC. Replace the address with your real device before expecting anything to work. Edit it inside the
+container (`pct enter <CTID>`):
 
 ```yaml
 devices:
 - modbus:
-    url: 192.168.23.228:502   # the real Modbus device
+    url: 192.168.1.50:502   # the real Modbus device
   listen:
     bind: 0:502               # port clients connect to on the LXC
 - modbus:
-    url: 192.168.23.229:502
+    url: 192.168.1.51:502
   listen:
     bind: 0:503               # every device needs its own listen port
 ```
@@ -161,7 +166,7 @@ The order matters, because the device only has one slot and the first one to con
 5. Point every other client at the LXC too.
 
 After this, a direct connection to the device from anywhere else is refused, for example
-`nc -vz 192.168.23.228 502`. That is expected, because the proxy holds the slot.
+`nc -vz 192.168.1.50 502`. That is expected, because the proxy holds the slot.
 
 ## Operation
 

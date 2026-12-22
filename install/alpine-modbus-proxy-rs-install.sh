@@ -58,7 +58,7 @@ cat <<'EOF' >/etc/modbus-proxy.yml
 # device and point every client (Home Assistant, evcc, ...) at this container.
 devices:
 - modbus:
-    url: 192.168.23.228:502
+    url: 192.168.1.50:502
   listen:
     bind: 0:502
 EOF
